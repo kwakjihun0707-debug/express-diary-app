@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>일기장</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; background: #f7f8fa; }
+    h1 { margin-bottom: 20px; }
+    form, .diary-item { background: #fff; padding: 16px; border-radius: 8px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    input, select, textarea, button { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; font-size: 14px; }
+    textarea { min-height: 100px; }
+    button { background: #2563eb; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+    button.delete { width: auto; background: #dc2626; padding: 6px 12px; font-size: 12px; margin-top: 10px; }
+    .meta { color: #666; font-size: 13px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <h1>나의 일기장</h1>
+
+  <form id="diaryForm">
+    <input type="text" id="title" placeholder="제목" required />
+    <select id="mood">
+      <option value="좋음">좋음</option>
+      <option value="보통" selected>보통</option>
+      <option value="피곤">피곤</option>
+      <option value="우울">우울</option>
+    </select>
+    <textarea id="content" placeholder="오늘 하루를 기록해 보세요" required></textarea>
+    <button type="submit">일기 저장</button>
+  </form>
+
+  <div id="diaryList"></div>
+
+  <script>
+    const diaryListEl = document.getElementById('diaryList');
+    const diaryFormEl = document.getElementById('diaryForm');
+
+    async function loadDiaries() {
+      const res = await fetch('/api/diaries');
+      const data = await res.json();
+      if (!Array.isArray(data)) {
+        diaryListEl.innerHTML = '<p>일기를 불러올 수 없습니다.</p>';
+        return;
+      }
+      diaryListEl.innerHTML = data.map(item => `
+        <div class="diary-item">
+          <div class="meta">기분: ${item.mood || '보통'} · ${new Date(item.createdAt).toLocaleString('ko-KR')}</div>
+          <h3>${item.title}</h3>
+          <p>${item.content}</p>
+          <button class="delete" onclick="deleteDiary('${item._id}')">삭제</button>
+        </div>
+      `).join('');
+    }
+
+    diaryFormEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('title').value.trim();
+      const mood = document.getElementById('mood').value;
+      const content = document.getElementById('content').value.trim();
+
+      const res = await fetch('/api/diaries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, mood, content })
+      });
+
+      if (res.ok) {
+        diaryFormEl.reset();
+        loadDiaries();
+      } else {
+        const err = await res.json();
+        alert(err.message || '저장 실패');
+      }
+    });
+
+    async function deleteDiary(id) {
+      const res = await fetch(`/api/diaries/${id}`, { method: 'DELETE' });
+      if (res.ok) loadDiaries();
+    }
+
+    loadDiaries();
+  </script>
+</body>
+</html>
